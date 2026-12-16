@@ -3,3 +3,5 @@ dist/
 .superpowers/
 graphify-out/
 *.log
+test/out.pdf
+test/shot.png
