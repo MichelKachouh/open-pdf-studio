@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Open PDF Studio</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; worker-src 'self' blob:; connect-src 'self' blob: data:; font-src 'self' data:">
+<link rel="stylesheet" href="vendor/pdf_viewer.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="tool-select">
+<header id="top">
+  <div class="grp">
+    <button id="btnOpen" title="Open (Ctrl+O)">Open</button>
+    <button id="btnSave" title="Save (Ctrl+S)" class="primary">Save</button>
+    <button id="btnSaveAs" title="Save As (Ctrl+Shift+S)">Save As</button>
+    <button id="btnPrint" title="Print (Ctrl+P)">Print</button>
+  </div>
+  <div class="grp">
+    <button id="btnUndo" title="Undo (Ctrl+Z)">&#8630;</button>
+    <button id="btnRedo" title="Redo (Ctrl+Y)">&#8631;</button>
+  </div>
+  <div class="grp">
+    <button id="zoomOut" title="Zoom out">&minus;</button>
+    <span id="zoomLabel">125%</span>
+    <button id="zoomIn" title="Zoom in">+</button>
+    <button id="zoomFit" title="Fit width">Fit</button>
+  </div>
+  <div class="grp">
+    <input id="pageNum" type="number" min="1" value="1"> <span id="pageTotal">/ 0</span>
+  </div>
+  <div class="grp grow">
+    <input id="searchBox" type="search" placeholder="Search text…">
+    <button id="searchPrev">&#9650;</button><button id="searchNext">&#9660;</button>
+    <span id="searchInfo"></span>
+  </div>
+  <div class="grp"><span id="docName">No document</span></div>
+</header>
+
+<nav id="tools">
+  <button data-tool="select" class="on" title="Select / move (V)">Select</button>
+  <button data-tool="hl" title="Highlight selected text (H)">Highlight</button>
+  <button data-tool="ul" title="Underline selected text">Underline</button>
+  <button data-tool="st" title="Strikethrough selected text">Strike</button>
+  <span class="sep"></span>
+  <button data-tool="edit" title="Edit existing text (E)">Edit text</button>
+  <button data-tool="text" title="Add text box (T)">Text</button>
+  <button data-tool="note" title="Sticky note (N)">Note</button>
+  <span class="sep"></span>
+  <button data-tool="ink" title="Freehand draw (D)">Draw</button>
+  <button data-tool="rect" title="Rectangle (R)">Rectangle</button>
+  <button data-tool="ell" title="Ellipse (O)">Ellipse</button>
+  <button data-tool="line" title="Line (L)">Line</button>
+  <button data-tool="arrow" title="Arrow (A)">Arrow</button>
+  <span class="sep"></span>
+  <button id="btnImage" title="Insert image">Image</button>
+  <button id="btnSign" title="Signature">Sign</button>
+  <button data-tool="redact" title="Redact (permanently removes content under the box on save)">Redact</button>
+  <span class="sep"></span>
+  <label>Color <input type="color" id="propColor" value="#e11d48"></label>
+  <label>Fill <input type="color" id="propFill" value="#ffffff"><input type="checkbox" id="propFillOn"></label>
+  <label>Width <input type="range" id="propWidth" min="1" max="16" value="2"></label>
+  <label>Size <input type="number" id="propSize" min="6" max="144" value="14"></label>
+</nav>
+
+<main id="body">
+  <aside id="side">
+    <div id="pageTools">
+      <button id="pgRotL" title="Rotate left">&#8634;</button>
+      <button id="pgRotR" title="Rotate right">&#8635;</button>
+      <button id="pgDup" title="Duplicate page">Dup</button>
+      <button id="pgBlank" title="Insert blank page after">+ Blank</button>
+      <button id="pgMerge" title="Insert pages from another PDF after">+ PDF</button>
+      <button id="pgExtract" title="Extract selected pages to new PDF">Extract</button>
+      <button id="pgDel" title="Delete selected pages" class="danger">Delete</button>
+    </div>
+    <div id="thumbs"></div>
+  </aside>
+  <section id="viewer"><div id="pages"></div>
+    <div id="empty">
+      <h1>Open PDF Studio</h1>
+      <p>Drop a PDF here or <a href="#" id="emptyOpen">open a file</a>.</p>
+    </div>
+  </section>
+</main>
+
+<div id="sigModal" hidden>
+  <div class="card">
+    <h3>Draw your signature</h3>
+    <canvas id="sigCanvas" width="480" height="180"></canvas>
+    <div class="row"><button id="sigClear">Clear</button><span class="grow"></span><button id="sigCancel">Cancel</button><button id="sigOk" class="primary">Use signature</button></div>
+  </div>
+</div>
+<div id="toast" hidden></div>
+<div id="printArea"></div>
+<input type="file" id="fileOpen" accept="application/pdf,.pdf" hidden>
+<input type="file" id="fileMerge" accept="application/pdf,.pdf" hidden>
+<input type="file" id="fileImage" accept="image/png,image/jpeg" hidden>
+<script src="vendor/pdf-lib.min.js"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
