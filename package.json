@@ -1,0 +1,60 @@
+{
+    "name": "open-pdf-studio",
+    "version": "0.1.0",
+    "description": "A free, open-source desktop PDF editor inspired by Adobe Acrobat",
+    "main": "main.js",
+    "license": "MIT",
+    "type": "commonjs",
+    "scripts": {
+        "start": "electron .",
+        "dist": "electron-builder",
+        "web": "python -m http.server 8123 --directory app"
+    },
+    "author": "Michel Kachouh",
+    "build": {
+        "appId": "com.openpdfstudio.app",
+        "productName": "Open PDF Studio",
+        "files": [
+            "main.js",
+            "preload.js",
+            "app/**/*"
+        ],
+        "directories": {
+            "output": "dist"
+        },
+        "fileAssociations": [
+            {
+                "ext": "pdf",
+                "name": "PDF Document",
+                "role": "Editor"
+            }
+        ],
+        "win": {
+            "target": [
+                "nsis",
+                "portable"
+            ]
+        },
+        "nsis": {
+            "oneClick": false,
+            "allowToChangeInstallationDirectory": true
+        },
+        "mac": {
+            "target": [
+                "dmg",
+                "zip"
+            ],
+            "category": "public.app-category.productivity",
+            "identity": null
+        },
+        "publish": {
+            "provider": "github"
+        }
+    },
+    "devDependencies": {
+        "electron": "^45.7.0",
+        "electron-builder": "^26.18.0",
+        "pdf-lib": "1.17.1",
+        "pdfjs-dist": "^6.5.438"
+    }
+}
