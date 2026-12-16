@@ -43,6 +43,7 @@ body.markup .page .textLayer{cursor:text}
 .handle{fill:#fff;stroke:var(--acc);stroke-width:1.5;cursor:nwse-resize}
 .selbox{fill:none;stroke:var(--acc);stroke-dasharray:4 3;stroke-width:1}
 .page textarea.inl{position:absolute;z-index:5;resize:none;border:1px solid var(--acc);background:#fffbe8;padding:0 2px;margin:0;font-family:Helvetica,Arial,sans-serif;line-height:1.2;overflow:hidden;outline:none}
+#empty[hidden]{display:none}
 #empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--mut)}
 #empty h1{color:var(--fg);margin:0 0 6px}#empty a{color:var(--acc)}
 .dragover #empty{outline:3px dashed var(--acc);outline-offset:-14px}

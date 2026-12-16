@@ -541,4 +541,4 @@ $('#pgExtract').onclick = async () => {
 };
 
 initFont().then(() => { updateButtons(); window.__ready = true; });
-window.__S = S; window.__openBytes = openBytes;
+window.__exportForTest = exportBytes; window.__S = S; window.__openBytes = openBytes;
