@@ -18,7 +18,7 @@ const MARKUP = new Set(['hl', 'ul', 'st']);
 
 /* ---------- helpers ---------- */
 function toast(msg, ms = 2500) {
-  const t = $('#toast'); t.textContent = msg; t.hidden = false;
+  const t = $('#toast'); t.hidden = false; t.textContent = msg;
   clearTimeout(toast.t); toast.t = setTimeout(() => (t.hidden = true), ms);
 }
 const hex = (h) => { const n = parseInt(h.slice(1), 16); return rgb((n >> 16) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255); };
@@ -309,11 +309,12 @@ document.addEventListener('mouseup', () => {
 function setTool(t) {
   S.tool = t; S.sel = null;
   document.body.className = DRAW.has(t) ? 'draw' : MARKUP.has(t) ? 'markup tool-select' : 'tool-select';
-  document.querySelectorAll('[data-tool]').forEach((b) => b.classList.toggle('on', b.dataset.tool === t));
+  document.querySelectorAll('[data-tool]').forEach((b) => { const on = b.dataset.tool === t; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
   redrawAll();
 }
 document.querySelectorAll('[data-tool]').forEach((b) => b.addEventListener('click', () => setTool(b.dataset.tool)));
 document.addEventListener('keydown', (e) => {
+  if (!$('#sigModal').hidden) return;
   if (e.target.matches('input,textarea')) return;
   const ctrl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
   if (ctrl && k === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); }
@@ -346,11 +347,20 @@ function armImage(data) {
 }
 const sc = $('#sigCanvas'), sx = sc.getContext('2d'); let sdraw = false;
 sx.lineWidth = 3; sx.lineCap = 'round'; sx.strokeStyle = '#0b1f5c';
-$('#btnSign').onclick = () => { sx.clearRect(0, 0, sc.width, sc.height); $('#sigModal').hidden = false; };
+const sigModal = $('#sigModal');
+function closeSig() { sigModal.hidden = true; $('#btnSign').focus(); }
+$('#btnSign').onclick = () => { sx.clearRect(0, 0, sc.width, sc.height); sigModal.hidden = false; $('#sigClear').focus(); };
+sigModal.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { e.preventDefault(); closeSig(); return; }
+  if (e.key !== 'Tab') return;
+  const f = [...sigModal.querySelectorAll('button')], first = f[0], last = f[f.length - 1];
+  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+});
 $('#sigClear').onclick = () => sx.clearRect(0, 0, sc.width, sc.height);
-$('#sigCancel').onclick = () => ($('#sigModal').hidden = true);
+$('#sigCancel').onclick = closeSig;
 $('#sigOk').onclick = () => {
-  $('#sigModal').hidden = true;
+  closeSig();
   const d = sx.getImageData(0, 0, sc.width, sc.height).data; let x0 = 1e9, y0 = 1e9, x1 = 0, y1 = 0;
   for (let y = 0; y < sc.height; y++) for (let x = 0; x < sc.width; x++) if (d[(y * sc.width + x) * 4 + 3] > 0) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
   if (x1 <= x0) return;
@@ -359,7 +369,7 @@ $('#sigOk').onclick = () => {
 };
 sc.addEventListener('pointerdown', (e) => { sdraw = true; sc.setPointerCapture(e.pointerId); const r = sc.getBoundingClientRect(); sx.beginPath(); sx.moveTo(e.clientX - r.left, e.clientY - r.top); });
 sc.addEventListener('pointermove', (e) => { if (!sdraw) return; const r = sc.getBoundingClientRect(); sx.lineTo(e.clientX - r.left, e.clientY - r.top); sx.stroke(); });
-sc.addEventListener('pointerup', () => (sdraw = false));
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => sc.addEventListener(ev, () => (sdraw = false)));
 
 /* ---------- search ---------- */
 async function doSearch(q) {
