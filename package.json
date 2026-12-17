@@ -1,6 +1,6 @@
 {
     "name": "open-pdf-studio",
-    "version": "0.1.0",
+    "version": "0.1.1",
     "description": "A free, open-source desktop PDF editor inspired by Adobe Acrobat",
     "main": "main.js",
     "license": "MIT",
