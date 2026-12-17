@@ -39,6 +39,8 @@ input[type=number],input[type=search]{background:var(--field);color:var(--fg);bo
 .page svg.ann{position:absolute;inset:0;z-index:2;pointer-events:none;overflow:hidden}
 .page svg.ann *{pointer-events:none}
 body.tool-select svg.ann [data-id]{pointer-events:auto;cursor:move}
+body.tool-select:not(.markup) svg.ann [data-id] *{pointer-events:visiblePainted}
+body.tool-select:not(.markup) svg.ann [data-id] rect,body.tool-select:not(.markup) svg.ann [data-id] ellipse{pointer-events:all}
 body.draw svg.ann{pointer-events:auto;cursor:crosshair}
 body.draw .page .textLayer{pointer-events:none}
 body.markup .page .textLayer{cursor:text}

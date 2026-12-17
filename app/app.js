@@ -45,14 +45,20 @@ function wrap(text, size, width) {
 function setDirty(v) { S.dirty = v; window.api?.setDirty(v); document.title = (v ? '• ' : '') + (S.name || 'Open PDF Studio'); }
 
 /* ---------- loading / rendering ---------- */
-async function load(bytes, { name, path, resetHist } = {}) {
-  S.bytes = bytes;
-  if (name !== undefined) { S.name = name; S.path = path || null; $('#docName').textContent = name; }
-  if (S.doc) { try { await S.doc.destroy(); } catch {} }
-  S.doc = await pdfjs.getDocument({
+// Everything that swaps the document runs through one queue, so two quick actions
+// (e.g. double Ctrl+Z) can never interleave and append pages twice.
+let queue = Promise.resolve();
+const serial = (fn) => { const run = queue.then(fn); queue = run.catch(() => {}); return run; };
+const load = (bytes, opts) => serial(() => loadNow(bytes, opts));
+async function loadNow(bytes, { name, path, resetHist } = {}) {
+  // Parse first: a corrupt file must throw before any current state is touched.
+  const doc = await pdfjs.getDocument({
     data: bytes.slice(), cMapUrl: BASE + 'vendor/cmaps/', cMapPacked: true,
     standardFontDataUrl: BASE + 'vendor/standard_fonts/',
   }).promise;
+  if (S.doc) { try { await S.doc.destroy(); } catch {} }
+  S.bytes = bytes; S.doc = doc;
+  if (name !== undefined) { S.name = name; S.path = path || null; $('#docName').textContent = name; }
   S.pages = []; S.sel = null; S.selPages = new Set([Math.min(S.cur, S.doc.numPages - 1)]);
   $('#pages').innerHTML = ''; $('#thumbs').innerHTML = '';
   $('#empty').hidden = true;
@@ -139,6 +145,8 @@ function move(a, dx, dy) {
   else if (a.t === 'line' || a.t === 'arrow') { a.x1 += dx; a.x2 += dx; a.y1 += dy; a.y2 += dy; }
   else { a.x += dx; a.y += dy; }
 }
+// Invisible, easy-to-hit target over thin marks (underline/strike) so they can be selected.
+const hit = (g, r) => el('rect', { x: r[0], y: r[1], width: r[2], height: r[3], fill: 'transparent' }, g);
 function redrawAll() { S.pages.forEach((_, i) => drawAnns(i)); }
 function drawAnns(i) {
   const p = S.pages[i]; if (!p) return;
@@ -148,16 +156,17 @@ function drawAnns(i) {
     const g = el('g', { 'data-id': a.id }, svg);
     switch (a.t) {
       case 'hl': a.rects.forEach((r) => el('rect', { x: r[0], y: r[1], width: r[2], height: r[3], fill: a.c, opacity: 0.4, style: 'mix-blend-mode:multiply' }, g)); break;
-      case 'ul': a.rects.forEach((r) => el('line', { x1: r[0], y1: r[1] + r[3], x2: r[0] + r[2], y2: r[1] + r[3], stroke: a.c, 'stroke-width': 1.2 }, g)); break;
-      case 'st': a.rects.forEach((r) => el('line', { x1: r[0], y1: r[1] + r[3] / 2, x2: r[0] + r[2], y2: r[1] + r[3] / 2, stroke: a.c, 'stroke-width': 1.2 }, g)); break;
+      case 'ul': a.rects.forEach((r) => { el('line', { x1: r[0], y1: r[1] + r[3], x2: r[0] + r[2], y2: r[1] + r[3], stroke: a.c, 'stroke-width': 1.2 }, g); hit(g, r); }); break;
+      case 'st': a.rects.forEach((r) => { el('line', { x1: r[0], y1: r[1] + r[3] / 2, x2: r[0] + r[2], y2: r[1] + r[3] / 2, stroke: a.c, 'stroke-width': 1.2 }, g); hit(g, r); }); break;
       case 'rect': el('rect', { x: a.x, y: a.y, width: a.w, height: a.h, fill: a.fill || 'none', stroke: a.c, 'stroke-width': a.sw, 'pointer-events': 'all' }, g); break;
       case 'ell': el('ellipse', { cx: a.x + a.w / 2, cy: a.y + a.h / 2, rx: a.w / 2, ry: a.h / 2, fill: a.fill || 'none', stroke: a.c, 'stroke-width': a.sw }, g); break;
       case 'line': case 'arrow': {
         el('line', { x1: a.x1, y1: a.y1, x2: a.x2, y2: a.y2, stroke: a.c, 'stroke-width': a.sw, 'stroke-linecap': 'round' }, g);
         if (a.t === 'arrow') for (const [h1, h2] of arrowHead(a)) el('line', { x1: a.x2, y1: a.y2, x2: h1, y2: h2, stroke: a.c, 'stroke-width': a.sw, 'stroke-linecap': 'round' }, g);
+        el('line', { x1: a.x1, y1: a.y1, x2: a.x2, y2: a.y2, stroke: 'transparent', 'stroke-width': Math.max(a.sw, 10), 'stroke-linecap': 'round' }, g);
         break;
       }
-      case 'ink': el('polyline', { points: a.pts.map((q) => q.join(',')).join(' '), fill: 'none', stroke: a.c, 'stroke-width': a.sw, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g); break;
+      case 'ink': { const pts = a.pts.map((q) => q.join(',')).join(' '); el('polyline', { points: pts, fill: 'none', stroke: a.c, 'stroke-width': a.sw, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g); el('polyline', { points: pts, fill: 'none', stroke: 'transparent', 'stroke-width': Math.max(a.sw, 10), 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }, g); break; }
       case 'text': {
         if (a.bg) el('rect', { x: a.x, y: a.y, width: a.w, height: a.h, fill: a.bg }, g);
         wrap(a.text, a.size, a.w).forEach((ln, k) => { const t = el('text', { x: a.x + 2, y: a.y + a.size * 0.95 + k * a.size * 1.2, 'font-size': a.size, 'font-family': 'Helvetica,Arial,sans-serif', fill: a.c, 'xml:space': 'preserve' }, g); t.textContent = ln; });
@@ -188,10 +197,11 @@ function pushHist() { S.hist = S.hist.slice(0, S.hi + 1); S.hist.push(snap()); S
 function changed() { pushHist(); setDirty(true); }
 async function restore(s) {
   S.anns = clone(s.anns); S.sel = null;
-  if (s.bytes !== S.bytes) await load(s.bytes); else redrawAll();
+  if (s.bytes !== S.bytes) await loadNow(s.bytes); else redrawAll();
 }
-async function undo() { if (S.hi > 0) { S.hi--; await restore(S.hist[S.hi]); setDirty(true); updateButtons(); } }
-async function redo() { if (S.hi < S.hist.length - 1) { S.hi++; await restore(S.hist[S.hi]); setDirty(true); updateButtons(); } }
+const undo = () => serial(async () => { if (S.hi > 0) { S.hi--; await restore(S.hist[S.hi]); setDirty(true); updateButtons(); } });
+const redo = () => serial(async () => { if (S.hi < S.hist.length - 1) { S.hi++; await restore(S.hist[S.hi]); setDirty(true); updateButtons(); } });
+$('#btnUndo').onclick = undo; $('#btnRedo').onclick = redo;
 function updateButtons() { $('#btnUndo').disabled = S.hi <= 0; $('#btnRedo').disabled = S.hi >= S.hist.length - 1; }
 
 /* ---------- pointer interaction ---------- */
@@ -202,6 +212,8 @@ $('#pages').addEventListener('pointerdown', (e) => {
   const i = +pageEl.dataset.i, p = S.pages[i];
   S.cur = i; $('#pageNum').value = i + 1;
   if (e.target.closest('textarea')) return;
+  // preventDefault below stops the browser from blurring an open text box, so commit it explicitly.
+  if (document.activeElement?.matches?.('textarea.inl')) document.activeElement.blur();
   if (S.tool === 'select') {
     const hd = e.target.closest('[data-handle]'), g = e.target.closest('[data-id]');
     if (hd && S.sel) { drag = { mode: 'resize', i, a: find(S.sel), pt: ptr(e, p) }; p.svg.setPointerCapture(e.pointerId); e.preventDefault(); return; }
@@ -350,13 +362,16 @@ sx.lineWidth = 3; sx.lineCap = 'round'; sx.strokeStyle = '#0b1f5c';
 const sigModal = $('#sigModal');
 function closeSig() { sigModal.hidden = true; $('#btnSign').focus(); }
 $('#btnSign').onclick = () => { sx.clearRect(0, 0, sc.width, sc.height); sigModal.hidden = false; $('#sigClear').focus(); };
-sigModal.addEventListener('keydown', (e) => {
+document.addEventListener('keydown', (e) => {
+  if (sigModal.hidden) return;
   if (e.key === 'Escape') { e.preventDefault(); closeSig(); return; }
   if (e.key !== 'Tab') return;
   const f = [...sigModal.querySelectorAll('button')], first = f[0], last = f[f.length - 1];
-  if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+  const inside = sigModal.contains(document.activeElement);
+  if (!inside) { e.preventDefault(); first.focus(); }
+  else if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
   else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-});
+}, true);
 $('#sigClear').onclick = () => sx.clearRect(0, 0, sc.width, sc.height);
 $('#sigCancel').onclick = closeSig;
 $('#sigOk').onclick = () => {
@@ -451,6 +466,7 @@ async function burnRedactions(bytes, pages) {
 
 /* ---------- open / save / print ---------- */
 async function openBytes(bytes, name, path) {
+  if (S.dirty && !confirm('You have unsaved changes. Open another file and discard them?')) return;
   try { S.cur = 0; await load(new Uint8Array(bytes), { name, path, resetHist: true }); fitWidth(); }
   catch (err) { toast('Could not open PDF: ' + err.message, 5000); console.error(err); }
 }
@@ -475,9 +491,10 @@ async function printDoc() {
   for (let i = 1; i <= d.numPages; i++) {
     const pg = await d.getPage(i), vp = pg.getViewport({ scale: 2 }), c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
     await pg.render({ canvasContext: c.getContext('2d'), viewport: vp }).promise;
-    const im = new Image(); im.src = c.toDataURL('image/jpeg', 0.92); area.append(im);
+    const im = new Image(); im.src = c.toDataURL('image/jpeg', 0.92); area.append(im); await im.decode();
   }
-  setTimeout(() => window.print(), 100);
+  window.addEventListener('afterprint', () => (area.innerHTML = ''), { once: true });
+  window.print();
 }
 $('#btnPrint').onclick = printDoc;
 window.api?.onOpen((r) => openBytes(r.bytes, r.name, r.path));
@@ -493,7 +510,7 @@ document.addEventListener('drop', async (e) => {
 $('#zoomIn').onclick = () => setZoom(S.scale * 1.15); $('#zoomOut').onclick = () => setZoom(S.scale / 1.15); $('#zoomFit').onclick = fitWidth;
 $('#viewer').addEventListener('wheel', (e) => { if (e.ctrlKey) { e.preventDefault(); setZoom(S.scale * (e.deltaY < 0 ? 1.08 : 1 / 1.08)); } }, { passive: false });
 $('#pageNum').addEventListener('change', (e) => goPage(+e.target.value - 1));
-function goPage(i) { i = Math.max(0, Math.min(S.pages.length - 1, i)); S.pages[i]?.div.scrollIntoView(); S.cur = i; S.selPages = new Set([i]); markThumbs(); }
+function goPage(i) { if (!S.pages.length) return; i = Number.isFinite(i) ? Math.max(0, Math.min(S.pages.length - 1, i)) : S.cur; $('#pageNum').value = i + 1; S.pages[i]?.div.scrollIntoView(); S.cur = i; S.selPages = new Set([i]); markThumbs(); }
 $('#viewer').addEventListener('scroll', () => {
   const v = $('#viewer'), mid = v.getBoundingClientRect().top + v.clientHeight / 3;
   for (let i = 0; i < S.pages.length; i++) { const r = S.pages[i].div.getBoundingClientRect(); if (r.bottom > mid) { if (S.cur !== i) { S.cur = i; $('#pageNum').value = i + 1; } break; } }
