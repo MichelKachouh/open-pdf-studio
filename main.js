@@ -9,7 +9,12 @@ protocol.registerSchemesAsPrivileged([{ scheme: 'app', privileges: { standard: t
 
 let win, dirty = false, pendingFile = process.argv.slice(app.isPackaged ? 1 : 2).find((a) => /\.pdf$/i.test(a)) || null;
 
-function readPdf(p) { return { path: p, name: path.basename(p), bytes: fs.readFileSync(p) }; }
+// Paths the user chose in a file dialog, opened from the command line, or opened by the OS.
+// The renderer may only write to these, so a compromised page cannot overwrite arbitrary files.
+const granted = new Set();
+const isPdfPath = (p) => typeof p === 'string' && /\.pdf$/i.test(p);
+
+function readPdf(p) { granted.add(path.resolve(p)); return { path: p, name: path.basename(p), bytes: fs.readFileSync(p) }; }
 function sendOpen(p) { if (win && !win.isDestroyed()) { win.webContents.send('open-file', readPdf(p)); app.addRecentDocument(p); } else pendingFile = p; }
 
 function createWindow() {
@@ -18,7 +23,10 @@ function createWindow() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   win.loadURL('app://local/index.html');
-  win.webContents.setWindowOpenHandler(({ url }) => { shell.openExternal(url); return { action: 'deny' }; });
+  // Only the app itself may load in the window. Anything else is refused.
+  win.webContents.on('will-navigate', (e, url) => { if (!url.startsWith('app://local/')) e.preventDefault(); });
+  // Links open in the browser or mail client only. Other schemes (file:, custom handlers) are refused.
+  win.webContents.setWindowOpenHandler(({ url }) => { if (/^(https?|mailto):/i.test(url)) shell.openExternal(url); return { action: 'deny' }; });
   win.webContents.on('did-finish-load', () => { if (pendingFile) { const f = pendingFile; pendingFile = null; sendOpen(f); } });
   win.on('close', (e) => {
     if (!dirty) return;
@@ -30,7 +38,7 @@ function createWindow() {
 const gotLock = app.requestSingleInstanceLock();
 if (!gotLock) app.quit();
 app.on('second-instance', (_e, argv) => { const f = argv.find((a) => /\.pdf$/i.test(a)); if (win) { if (win.isMinimized()) win.restore(); win.focus(); } if (f) sendOpen(f); });
-app.on('open-file', (e, p) => { e.preventDefault(); sendOpen(p); });
+app.on('open-file', (e, p) => { e.preventDefault(); if (isPdfPath(p)) sendOpen(p); });
 
 app.whenReady().then(() => {
   protocol.handle('app', async (req) => {
@@ -47,9 +55,14 @@ app.whenReady().then(() => {
   });
   ipcMain.handle('save', async (_e, bytes, existing, suggested) => {
     let target = existing;
-    if (!target) {
+    if (target) {
+      // Overwrite only a file this session opened or the user chose in a save dialog, and only a PDF.
+      if (!isPdfPath(target) || !granted.has(path.resolve(target))) throw new Error('Save As is needed: this file was not chosen in this session.');
+    } else {
       const r = await dialog.showSaveDialog(win, { defaultPath: (suggested || 'document') + '.pdf', filters: [{ name: 'PDF', extensions: ['pdf'] }] });
       if (r.canceled) return null; target = r.filePath;
+      if (!isPdfPath(target)) throw new Error('Save only as a .pdf file.');
+      granted.add(path.resolve(target));
     }
     await fs.promises.writeFile(target, Buffer.from(bytes)); return target;
   });
