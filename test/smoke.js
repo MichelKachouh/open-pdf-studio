@@ -12,7 +12,7 @@ const path = require('path'), fs = require('fs');
   const box = await w.locator('.page').first().boundingBox();
   const drag = async (tool, dx, dy) => { await w.click(`[data-tool=${tool}]`); await w.mouse.move(box.x + 100, box.y + 300); await w.mouse.down(); await w.mouse.move(box.x + 100 + dx, box.y + 300 + dy, { steps: 5 }); await w.mouse.up(); };
   await drag('rect', 120, 60); await drag('ell', 100, 50); await drag('arrow', 150, 20); await drag('ink', 80, 40); await drag('redact', 90, 20);
-  await w.click('[data-tool=text]'); await w.mouse.click(box.x + 80, box.y + 450); await w.keyboard.type('Typed text é'); await w.mouse.click(box.x + 400, box.y + 600);
+  await w.click('[data-tool=text]'); await w.mouse.click(box.x + 80, box.y + 450); await w.waitForTimeout(500); await w.keyboard.type('Typed text é'); await w.mouse.click(box.x + 400, box.y + 600);
   console.log('annotations on page 1:', await w.evaluate(() => window.__S.anns[0].map((a) => a.t).join(',')));
   // highlight via text selection
   await w.click('[data-tool=hl]');
