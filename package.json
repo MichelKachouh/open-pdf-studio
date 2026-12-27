@@ -1,67 +1,85 @@
 {
-  "name": "open-pdf-studio",
-  "version": "0.1.2",
-  "description": "A free, open-source desktop PDF editor inspired by Adobe Acrobat",
-  "main": "main.js",
-  "license": "MIT",
-  "type": "commonjs",
-  "scripts": {
-    "start": "electron .",
-    "dist": "electron-builder",
-    "web": "python -m http.server 8123 --directory app",
-    "test": "node test/smoke.js"
-  },
-  "author": "Michel Kachouh",
-  "build": {
-    "appId": "com.openpdfstudio.app",
-    "productName": "Open PDF Studio",
-    "files": [
-      "main.js",
-      "preload.js",
-      "app/**/*"
+    "name": "open-pdf-studio",
+    "version": "0.1.2",
+    "description": "A free, open-source desktop PDF editor inspired by Adobe Acrobat",
+    "keywords": [
+        "pdf",
+        "pdf-editor",
+        "electron",
+        "pdf-lib",
+        "pdf-js",
+        "desktop-app",
+        "redaction"
     ],
-    "directories": {
-      "output": "dist"
+    "repository": {
+        "type": "git",
+        "url": "git+https://github.com/MichelKachouh/open-pdf-studio.git"
     },
-    "fileAssociations": [
-      {
-        "ext": "pdf",
-        "name": "PDF Document",
-        "role": "Editor"
-      }
-    ],
-    "win": {
-      "target": [
-        "nsis",
-        "portable"
-      ]
+    "bugs": {
+        "url": "https://github.com/MichelKachouh/open-pdf-studio/issues"
     },
-    "nsis": {
-      "oneClick": false,
-      "allowToChangeInstallationDirectory": true
+    "homepage": "https://github.com/MichelKachouh/open-pdf-studio#readme",
+    "main": "main.js",
+    "license": "MIT",
+    "type": "commonjs",
+    "scripts": {
+        "start": "electron .",
+        "dist": "electron-builder",
+        "web": "python -m http.server 8123 --directory app",
+        "test": "node test/smoke.js"
     },
-    "mac": {
-      "target": [
-        "dmg",
-        "zip"
-      ],
-      "category": "public.app-category.productivity",
-      "identity": "-"
+    "author": "Michel Kachouh",
+    "build": {
+        "appId": "com.openpdfstudio.app",
+        "productName": "Open PDF Studio",
+        "files": [
+            "main.js",
+            "preload.js",
+            "app/**/*"
+        ],
+        "directories": {
+            "output": "dist"
+        },
+        "fileAssociations": [
+            {
+                "ext": "pdf",
+                "name": "PDF Document",
+                "role": "Editor"
+            }
+        ],
+        "win": {
+            "target": [
+                "nsis",
+                "portable"
+            ]
+        },
+        "nsis": {
+            "oneClick": false,
+            "allowToChangeInstallationDirectory": true
+        },
+        "mac": {
+            "target": [
+                "dmg",
+                "zip"
+            ],
+            "category": "public.app-category.productivity",
+            "identity": "-"
+        },
+        "publish": {
+            "provider": "github"
+        }
     },
-    "publish": {
-      "provider": "github"
+    "devDependencies": {
+        "electron": "^45.7.0",
+        "electron-builder": "^26.18.0",
+        "pdf-lib": "1.17.1",
+        "pdfjs-dist": "^6.5.438",
+        "playwright": "^1.66.0",
+        "playwright-core": "^1.66.1"
+    },
+    "overrides": {
+        "tar": "^8.0.2",
+        "minimatch": "^11.0.22",
+        "semver": "^7.8.6"
     }
-  },
-  "devDependencies": {
-    "electron": "^45.7.0",
-    "electron-builder": "^26.18.0",
-    "pdf-lib": "1.17.1",
-    "pdfjs-dist": "^6.5.438",
-    "playwright-core": "^1.66.1"
-  },
-  "overrides": {
-    "tar": "^8.0.2",
-    "minimatch": "^11.0.22",
-    "semver": "^7.8.6"
-  }
 }
