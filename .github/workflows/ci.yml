@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "security/**", "feat/**"]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  smoke-and-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Electron smoke test (opens a sample PDF, annotates, exports, checks save refusal)
+        # xvfb-run gives the Electron window a display on the Linux runner.
+        run: xvfb-run -a npm test
+      - name: Dependency audit (high and critical)
+        run: npm audit --audit-level=high
+
+  secret-scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Fail on committed secrets or key material
+        run: |
+          pattern='gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY|xox[baprs]-[A-Za-z0-9-]{10,}'
+          if git grep -nIE "$pattern" -- . ':!package-lock.json' ':!*.pdf' ':!app/vendor/*'; then
+            echo "::error::Possible secret found in tracked files"; exit 1
+          fi
+          if git ls-files | grep -iE '(^|/)\.env(\.|$)|\.pem$|\.p12$|\.pfx$|\.key$'; then
+            echo "::error::Sensitive file type is tracked"; exit 1
+          fi
